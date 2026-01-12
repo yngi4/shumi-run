@@ -25,7 +25,6 @@ const GameCanvas: React.FC<GameCanvasProps> = ({ gameState, onGameOver, onScoreU
       vy: 0,
       isJumping: false,
       isDoubleJumping: false,
-      isCrouching: false,
       emotion: 'neutral' as 'neutral' | 'scared' | 'dead',
       targetScaleX: 1,
       targetScaleY: 1,
@@ -46,7 +45,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({ gameState, onGameOver, onScoreU
     glitchFrames: 0
   });
 
-  const handleInput = useCallback((type: 'jump' | 'crouch' | 'release') => {
+  const handleInput = useCallback((type: 'jump') => {
     if (gameState !== GameState.RUNNING) return;
     const { player } = gameRef.current;
 
@@ -62,28 +61,22 @@ const GameCanvas: React.FC<GameCanvasProps> = ({ gameState, onGameOver, onScoreU
         player.scaleX = 0.88;
         player.scaleY = 1.18;
       }
-    } else if (type === 'crouch') {
-      player.isCrouching = true;
-      player.targetScaleX = 1.25;
-      player.targetScaleY = 0.75;
-    } else if (type === 'release') {
-      player.isCrouching = false;
     }
   }, [gameState]);
+
+  // Touch Event Handlers
+  const handleTouchStart = (e: React.TouchEvent | React.MouseEvent) => {
+    if (e.cancelable) e.preventDefault();
+    handleInput('jump');
+  };
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'Space' || e.code === 'ArrowUp') handleInput('jump');
-      if (e.code === 'ArrowDown') handleInput('crouch');
-    };
-    const handleKeyUp = (e: KeyboardEvent) => {
-      if (e.code === 'ArrowDown') handleInput('release');
     };
     window.addEventListener('keydown', handleKeyDown);
-    window.addEventListener('keyup', handleKeyUp);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('keyup', handleKeyUp);
     };
   }, [handleInput]);
 
@@ -98,7 +91,6 @@ const GameCanvas: React.FC<GameCanvasProps> = ({ gameState, onGameOver, onScoreU
         vy: 0,
         isJumping: false,
         isDoubleJumping: false,
-        isCrouching: false,
         emotion: 'neutral',
         targetScaleX: 1,
         targetScaleY: 1,
@@ -133,15 +125,12 @@ const GameCanvas: React.FC<GameCanvasProps> = ({ gameState, onGameOver, onScoreU
     player.vy += GRAVITY;
     player.y += player.vy;
 
-    const currentH = player.isCrouching ? player.height * 0.7 : player.height;
+    const currentH = player.height;
     
     if (player.isJumping) {
         const velStretch = player.vy * 0.012;
         player.targetScaleY = 1 - velStretch;
         player.targetScaleX = 1 + velStretch * 0.3;
-    } else if (player.isCrouching) {
-        player.targetScaleX = 1.25;
-        player.targetScaleY = 0.75;
     } else {
         player.targetScaleX = 1;
         player.targetScaleY = 1;
@@ -345,35 +334,24 @@ const GameCanvas: React.FC<GameCanvasProps> = ({ gameState, onGameOver, onScoreU
     for (let i = -1; i < midCopies - 1; i++) {
         const x = i * midPeriod - midScroll;
         
-        // --- ИНФО-ЦЕНТР (ПРИГЛУШЕННЫЕ ЦВЕТА) ---
-        ctx.fillStyle = '#18181b'; // Менее контрастный черный
+        ctx.fillStyle = '#18181b'; 
         ctx.fillRect(x + 50, groundY - 100, 200, 100);
-        ctx.fillStyle = '#3f3f46'; // Более мягкая окантовка
+        ctx.fillStyle = '#3f3f46'; 
         ctx.fillRect(x + 60, groundY - 90, 180, 20);
-        ctx.fillStyle = '#991b1b'; // Приглушенный темно-красный
+        ctx.fillStyle = '#991b1b'; 
         ctx.fillRect(x + 60, groundY - 70, 30, 40);
 
-        // --- ВЫВЕСКА "ИНФОРМАЦИЯ" (ПРИГЛУШЕННАЯ) ---
-        // Стойки
         ctx.fillStyle = '#27272a';
         ctx.fillRect(x + 80, groundY - 130, 6, 30);
         ctx.fillRect(x + 214, groundY - 130, 6, 30);
-        // Фон вывески
         ctx.fillStyle = '#1e1e24';
         ctx.fillRect(x + 70, groundY - 155, 160, 30);
-        ctx.strokeStyle = '#475569'; ctx.lineWidth = 2; // Приглушенный сине-серый
+        ctx.strokeStyle = '#475569'; ctx.lineWidth = 2; 
         ctx.strokeRect(x + 72, groundY - 153, 156, 26);
-        // Текст
-        ctx.fillStyle = '#94a3b8'; // Светлый серо-голубой
+        ctx.fillStyle = '#94a3b8'; 
         ctx.font = 'bold 12px monospace';
         ctx.textAlign = 'center';
         ctx.fillText('ИНФОРМАЦИЯ', x + 150, groundY - 135);
-        // Декоративные пиксели
-        ctx.fillStyle = '#475569';
-        ctx.fillRect(x + 70, groundY - 155, 4, 4);
-        ctx.fillRect(x + 226, groundY - 155, 4, 4);
-        ctx.fillRect(x + 70, groundY - 129, 4, 4);
-        ctx.fillRect(x + 226, groundY - 129, 4, 4);
 
         ctx.fillStyle = '#44403c';
         ctx.fillRect(x + 510, groundY - 40, 8, 40);
@@ -427,18 +405,15 @@ const GameCanvas: React.FC<GameCanvasProps> = ({ gameState, onGameOver, onScoreU
     for (let i = -1; i < nearCopies - 1; i++) {
         const x = i * nearPeriod - nearScroll;
         
-        // 8-bit Utility Poles
         ctx.fillStyle = '#1e293b';
         ctx.fillRect(x + 200, groundY - 200, 12, 200);
         ctx.fillRect(x + 180, groundY - 180, 52, 10);
         ctx.fillRect(x + 185, groundY - 160, 42, 6);
         
-        // Insulators
         ctx.fillStyle = '#94a3b8';
         ctx.fillRect(x + 180, groundY - 188, 6, 8);
         ctx.fillRect(x + 226, groundY - 188, 6, 8);
         
-        // Wires
         ctx.strokeStyle = '#0f172a';
         ctx.setLineDash([4, 4]);
         ctx.beginPath();
@@ -451,7 +426,6 @@ const GameCanvas: React.FC<GameCanvasProps> = ({ gameState, onGameOver, onScoreU
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // Small 8-bit bushes
         ctx.fillStyle = '#166534';
         ctx.fillRect(x + 600, groundY - 40, 60, 40);
         ctx.fillRect(x + 610, groundY - 55, 40, 15);
@@ -497,7 +471,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({ gameState, onGameOver, onScoreU
     });
 
     ctx.save();
-    const currentH = player.isCrouching ? player.height * 0.7 : player.height;
+    const currentH = player.height;
     const animStep = distance * 0.08; 
     ctx.translate(player.x + player.width/2, player.y + currentH + HOVER_OFFSET);
     ctx.scale(player.scaleX, player.scaleY);
@@ -520,7 +494,9 @@ const GameCanvas: React.FC<GameCanvasProps> = ({ gameState, onGameOver, onScoreU
         ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.roundRect(lx - 2, finalLY + 18, 16, 8, 3); ctx.fill();
     };
 
-    if (!player.isCrouching) { drawLeg(player.x + 8, player.y + currentH - 5, 0); drawLeg(player.x + player.width - 20, player.y + currentH - 5, Math.PI); }
+    drawLeg(player.x + 8, player.y + currentH - 5, 0); 
+    drawLeg(player.x + player.width - 20, player.y + currentH - 5, Math.PI); 
+
     const torsoW = player.width - 10, torsoH = currentH * 0.45, torsoX = player.x + 5, torsoY = player.y + currentH * 0.45;
     ctx.fillStyle = getCleanMaterial(torsoX, torsoY, torsoW, torsoH); ctx.beginPath(); ctx.roundRect(torsoX, torsoY, torsoW, torsoH, 12); ctx.fill();
     ctx.strokeStyle = 'rgba(0,0,0,0.1)'; ctx.stroke();
@@ -531,7 +507,8 @@ const GameCanvas: React.FC<GameCanvasProps> = ({ gameState, onGameOver, onScoreU
         ctx.fillStyle = getCleanMaterial(ax, ay + anim, 10, 22); ctx.beginPath(); ctx.roundRect(ax, ay + anim, 10, 22, 5); ctx.fill();
         ctx.fillStyle = '#1e293b'; ctx.fillRect(ax + 2, ay + anim + 20, 6, 6);
     };
-    if (!player.isCrouching) { drawArm(player.x - 5, player.y + currentH * 0.5, 0); drawArm(player.x + player.width - 5, player.y + currentH * 0.5, Math.PI); }
+    drawArm(player.x - 5, player.y + currentH * 0.5, 0); 
+    drawArm(player.x + player.width - 5, player.y + currentH * 0.5, Math.PI); 
 
     const headW = player.width + 10, headH = currentH * 0.5, headX = player.x - 5, headY = player.y;
     ctx.fillStyle = getCleanMaterial(headX, headY, headW, headH); ctx.beginPath(); ctx.roundRect(headX, headY, headW, headH, 14); ctx.fill();
@@ -564,8 +541,8 @@ const GameCanvas: React.FC<GameCanvasProps> = ({ gameState, onGameOver, onScoreU
     <canvas 
       ref={canvasRef} 
       className="block w-full h-full cursor-none"
-      onMouseDown={() => handleInput('jump')}
-      onTouchStart={() => handleInput('jump')}
+      onMouseDown={handleTouchStart}
+      onTouchStart={handleTouchStart}
     />
   );
 };
